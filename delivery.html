@@ -64,6 +64,11 @@
 
     const mapsUrl = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(data.address);
     const dateStr = new Date(data.created_at).toLocaleString("pl-PL");
+    let deliveryDateStr = "—";
+    if (data.delivery_date) {
+      const [dy, dm, dd] = data.delivery_date.split("-");
+      deliveryDateStr = `${dd}.${dm}.${dy}`;
+    }
 
     content.innerHTML = `
       <div class="detail-card">
@@ -76,6 +81,10 @@
           <div class="value">
             <a class="maps-link" href="${mapsUrl}" target="_blank" rel="noopener">📍 ${escapeHtml(data.address)}</a>
           </div>
+        </div>
+        <div class="detail-row">
+          <div class="field-label">Planowana data dostawy</div>
+          <div class="value">${deliveryDateStr}</div>
         </div>
         <div class="detail-row">
           <div class="field-label">Numer telefonu</div>
@@ -193,6 +202,7 @@
         <table class="print-table">
           <tr><td>Nazwa asortymentu</td><td>${escapeHtml(data.item_name)}</td></tr>
           <tr><td>Adres dostawy</td><td>${escapeHtml(data.address)}</td></tr>
+          <tr><td>Planowana data dostawy</td><td>${data.delivery_date ? data.delivery_date.split("-").reverse().join(".") : "—"}</td></tr>
           <tr><td>Numer telefonu</td><td>${escapeHtml(data.phone)}${data.phone2 ? " / " + escapeHtml(data.phone2) : ""}</td></tr>
           <tr><td>Piętro</td><td>${escapeHtml(data.floor) || "—"}</td></tr>
           <tr><td>Wniesienie</td><td>${escapeHtml(data.carry_in) || "—"}</td></tr>

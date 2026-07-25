@@ -61,7 +61,7 @@
           <span class="stamp">${String(i + 1).padStart(2, "0")}</span>
           <span class="entry-main">
             <span class="entry-address">${escapeHtml(d.address)}</span>
-            <span class="entry-item">${escapeHtml(d.item_name)}</span>
+            <span class="entry-item">${escapeHtml(d.item_name)}${d.delivery_date ? " · " + d.delivery_date.split("-").reverse().join(".") : ""}</span>
           </span>
           <span class="chevron">›</span>
         </a>

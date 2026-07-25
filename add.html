@@ -34,6 +34,11 @@
     </div>
 
     <div class="field">
+      <label class="field-label" for="delivery_date">Planowana data dostawy</label>
+      <input type="date" id="delivery_date">
+    </div>
+
+    <div class="field">
       <label class="field-label" for="phone">Numer telefonu</label>
       <input type="tel" id="phone" required placeholder="np. 600 123 456">
     </div>
@@ -202,6 +207,7 @@
         .insert({
           item_name: document.getElementById("item_name").value.trim(),
           address: document.getElementById("address").value.trim(),
+          delivery_date: document.getElementById("delivery_date").value || null,
           phone: document.getElementById("phone").value.trim(),
           phone2: document.getElementById("phone2").value.trim(),
           payment: document.getElementById("payment").value,

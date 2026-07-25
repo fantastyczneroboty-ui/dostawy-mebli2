@@ -18,16 +18,159 @@
   <button class="btn-logout" onclick="logout()">Wyloguj</button>
 </div>
 
-<div class="menu-wrap">
+<main class="home-main">
   <div class="menu-stack">
     <a href="add.html" class="btn btn-amber"><span class="icon">➕</span> Dodaj dostawę</a>
     <a href="browse.html" class="btn btn-primary"><span class="icon">📋</span> Przeglądaj dostawy</a>
     <a href="invoice.html" class="btn btn-ghost"><span class="icon">🧾</span> Wystaw fakturę</a>
     <a href="https://player.radioplus.pl/" target="_blank" rel="noopener" class="btn btn-radio"><span class="icon">📻</span> Radio Plus Warszawa</a>
   </div>
-</div>
 
+  <div class="calendar-section">
+    <div class="calendar-card">
+      <div class="calendar-header">
+        <button type="button" id="cal-prev" class="calendar-nav-btn" aria-label="Poprzedni miesiąc">‹</button>
+        <div class="calendar-month-label" id="cal-month-label">—</div>
+        <button type="button" id="cal-next" class="calendar-nav-btn" aria-label="Następny miesiąc">›</button>
+      </div>
+      <div class="calendar-weekdays">
+        <span>Pn</span><span>Wt</span><span>Śr</span><span>Cz</span><span>Pt</span><span>So</span><span>Nd</span>
+      </div>
+      <div class="calendar-grid" id="calendar-grid">
+        <div class="calendar-loading">Wczytywanie...</div>
+      </div>
+      <div class="calendar-legend">
+        <span class="calendar-legend-dot"></span> dzień z zaplanowaną dostawą
+      </div>
+    </div>
+
+    <div class="calendar-day-panel" id="calendar-day-panel" style="display:none;">
+      <div class="calendar-day-panel-header">
+        <span id="calendar-day-panel-title">Dostawy</span>
+        <button type="button" id="calendar-day-panel-close" aria-label="Zamknij">✕</button>
+      </div>
+      <ul class="calendar-day-list" id="calendar-day-list"></ul>
+    </div>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
 <script src="auth.js"></script>
-<script>requireLogin();</script>
+<script>
+  requireLogin();
+
+  const monthNames = ["Styczeń","Luty","Marzec","Kwiecień","Maj","Czerwiec","Lipiec","Sierpień","Wrzesień","Październik","Listopad","Grudzień"];
+
+  let viewYear, viewMonth; // viewMonth: 0-11
+  let deliveriesByDate = {}; // { "2026-07-24": [ {id, item_name, address}, ... ] }
+
+  const today = new Date();
+  viewYear = today.getFullYear();
+  viewMonth = today.getMonth();
+
+  const gridEl = document.getElementById("calendar-grid");
+  const labelEl = document.getElementById("cal-month-label");
+  const panelEl = document.getElementById("calendar-day-panel");
+  const panelTitleEl = document.getElementById("calendar-day-panel-title");
+  const panelListEl = document.getElementById("calendar-day-list");
+
+  function pad(n) { return String(n).padStart(2, "0"); }
+
+  function escapeHtml(str) {
+    const div = document.createElement("div");
+    div.textContent = str || "";
+    return div.innerHTML;
+  }
+
+  async function loadDeliveryDates() {
+    const { data, error } = await supabaseClient
+      .from("deliveries")
+      .select("id, item_name, address, delivery_date")
+      .not("delivery_date", "is", null);
+
+    deliveriesByDate = {};
+    if (!error && data) {
+      data.forEach(d => {
+        if (!d.delivery_date) return;
+        if (!deliveriesByDate[d.delivery_date]) deliveriesByDate[d.delivery_date] = [];
+        deliveriesByDate[d.delivery_date].push(d);
+      });
+    }
+    renderCalendar();
+  }
+
+  function renderCalendar() {
+    labelEl.textContent = `${monthNames[viewMonth]} ${viewYear}`;
+
+    const firstOfMonth = new Date(viewYear, viewMonth, 1);
+    // JS getDay(): 0=Nd,1=Pn,...6=So — chcemy zacząć od Poniedziałku
+    let startOffset = firstOfMonth.getDay() - 1;
+    if (startOffset < 0) startOffset = 6;
+
+    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+
+    let html = "";
+    for (let i = 0; i < startOffset; i++) {
+      html += `<div class="calendar-cell calendar-cell-empty"></div>`;
+    }
+
+    const todayStr = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const dateStr = `${viewYear}-${pad(viewMonth + 1)}-${pad(day)}`;
+      const hasDelivery = !!deliveriesByDate[dateStr];
+      const isToday = dateStr === todayStr;
+      const classes = ["calendar-cell"];
+      if (hasDelivery) classes.push("has-delivery");
+      if (isToday) classes.push("is-today");
+      html += `<button type="button" class="${classes.join(" ")}" data-date="${dateStr}">${day}</button>`;
+    }
+
+    gridEl.innerHTML = html;
+
+    gridEl.querySelectorAll(".calendar-cell.has-delivery").forEach(cell => {
+      cell.addEventListener("click", () => showDayPanel(cell.dataset.date));
+    });
+  }
+
+  function showDayPanel(dateStr) {
+    const items = deliveriesByDate[dateStr] || [];
+    const [y, m, d] = dateStr.split("-");
+    panelTitleEl.textContent = `Dostawy — ${d}.${m}.${y}`;
+
+    panelListEl.innerHTML = items.map(it => `
+      <li>
+        <a href="delivery.html?id=${it.id}">
+          <span class="entry-address">${escapeHtml(it.address)}</span>
+          <span class="entry-item">${escapeHtml(it.item_name)}</span>
+        </a>
+      </li>
+    `).join("");
+
+    panelEl.style.display = "block";
+    panelEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  document.getElementById("calendar-day-panel-close").addEventListener("click", () => {
+    panelEl.style.display = "none";
+  });
+
+  document.getElementById("cal-prev").addEventListener("click", () => {
+    viewMonth--;
+    if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+    panelEl.style.display = "none";
+    renderCalendar();
+  });
+
+  document.getElementById("cal-next").addEventListener("click", () => {
+    viewMonth++;
+    if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+    panelEl.style.display = "none";
+    renderCalendar();
+  });
+
+  loadDeliveryDates();
+</script>
 </body>
 </html>

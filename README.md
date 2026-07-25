@@ -110,6 +110,14 @@ albo dodać "do ekranu głównego", żeby wyglądało jak zwykła aplikacja.
 - **Szczegóły dostawy:** adres jest klikalnym linkiem, który otwiera trasę
   w Mapach Google. Można też edytować lub usunąć dostawę.
 
+## Aktualizacja bazy danych — pole "Planowana data dostawy"
+
+W Supabase → **SQL Editor** wklej i uruchom:
+
+```sql
+alter table deliveries add column delivery_date date;
+```
+
 ## Uwaga dot. listy dostaw
 
 W liście przeglądania jako opis pozycji pokazuję cały wpisany **adres
