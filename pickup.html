@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Szczegóły — odbiór osobisty</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-brand"><strong>📦 Dostawy Mebli</strong></div>
+  <a href="home.html" class="topbar-start-btn">Start</a>
+  <button class="btn-logout" onclick="logout()">Wyloguj</button>
+</div>
+
+<main>
+  <div class="page-header">
+    <a href="pickups.html" class="back-link" aria-label="Wróć do listy">←</a>
+    <h1>Odbiór osobisty</h1>
+  </div>
+
+  <div id="content">
+    <div class="loading">Wczytywanie...</div>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="auth.js"></script>
+<script>
+  requireLogin();
+
+  const id = new URLSearchParams(window.location.search).get("id");
+  const content = document.getElementById("content");
+
+  function escapeHtml(str) {
+    const div = document.createElement("div");
+    div.textContent = str || "";
+    return div.innerHTML;
+  }
+
+  function money(n) {
+    if (n === null || n === undefined || n === "") return "—";
+    return Number(n).toFixed(2).replace(".", ",") + " zł";
+  }
+
+  async function loadPickup() {
+    if (!id) {
+      content.innerHTML = `<div class="status-msg">Nie znaleziono klienta.</div>`;
+      return;
+    }
+
+    const { data, error } = await supabaseClient
+      .from("pickups").select("*").eq("id", id).single();
+
+    if (error || !data) {
+      content.innerHTML = `<div class="status-msg">Nie znaleziono klienta.</div>`;
+      return;
+    }
+
+    const mapsUrl = data.address
+      ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(data.address)
+      : null;
+    const pickupDate = data.pickup_date ? data.pickup_date.split("-").reverse().join(".") : "—";
+    const addedStr = new Date(data.created_at).toLocaleString("pl-PL");
+
+    content.innerHTML = `
+      <div class="detail-card">
+        <div class="detail-row">
+          <div class="field-label">Nazwa asortymentu</div>
+          <div class="value">${escapeHtml(data.item_name)}</div>
+        </div>
+        <div class="detail-row">
+          <div class="field-label">Adres dostawy</div>
+          <div class="value">${mapsUrl
+            ? `<a class="maps-link" href="${mapsUrl}" target="_blank" rel="noopener">📍 ${escapeHtml(data.address)}</a>`
+            : "—"}</div>
+        </div>
+        <div class="detail-row">
+          <div class="field-label">Planowany odbiór</div>
+          <div class="value">${pickupDate}</div>
+        </div>
+        <div class="detail-row">
+          <div class="field-label">Numer telefonu</div>
+          <div class="value"><a class="tel-link" href="tel:${escapeHtml(data.phone)}">${escapeHtml(data.phone)}</a></div>
+        </div>
+        ${data.phone2 ? `
+        <div class="detail-row">
+          <div class="field-label">Numer telefonu 2</div>
+          <div class="value"><a class="tel-link" href="tel:${escapeHtml(data.phone2)}">${escapeHtml(data.phone2)}</a></div>
+        </div>` : ""}
+        <div class="detail-row">
+          <div class="field-label">Wartość</div>
+          <div class="value">${money(data.value)}</div>
+        </div>
+        <div class="detail-row">
+          <div class="field-label">Zadatek</div>
+          <div class="value">${money(data.deposit)}</div>
+        </div>
+        <div class="detail-row">
+          <div class="field-label">Pozostało do zapłaty</div>
+          <div class="value total-highlight">${money(data.remaining)}</div>
+        </div>
+        <div class="detail-row">
+          <div class="field-label">Płatność</div>
+          <div class="value">${escapeHtml(data.payment)}</div>
+        </div>
+        ${data.photo_url ? `
+        <div class="detail-row">
+          <div class="field-label">Zdjęcie</div>
+          <img class="detail-photo" src="${escapeHtml(data.photo_url)}" alt="Zdjęcie">
+        </div>` : ""}
+        <div class="detail-row">
+          <div class="field-label">Dodano</div>
+          <div class="value mono">${addedStr}</div>
+        </div>
+      </div>
+
+      <div class="actions-row">
+        <a href="pickup-edit.html?id=${data.id}" class="btn btn-primary">Edytuj</a>
+        <button class="btn btn-danger" id="delete-btn">Usuń klienta</button>
+        <a href="pickups.html" class="btn btn-ghost">Powrót do listy</a>
+      </div>
+    `;
+
+    document.getElementById("delete-btn").addEventListener("click", async () => {
+      if (!confirm("Na pewno usunąć tego klienta? Tej operacji nie można cofnąć.")) return;
+      const { error: delError } = await supabaseClient.from("pickups").delete().eq("id", id);
+      if (delError) { alert("Błąd usuwania: " + delError.message); return; }
+      window.location.href = "pickups.html";
+    });
+  }
+
+  loadPickup();
+</script>
+</body>
+</html>

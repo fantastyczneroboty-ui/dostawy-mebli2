@@ -118,6 +118,35 @@ W Supabase → **SQL Editor** wklej i uruchom:
 alter table deliveries add column delivery_date date;
 ```
 
+## Aktualizacja bazy danych — "Odbiór osobisty"
+
+W Supabase → **SQL Editor** wklej i uruchom:
+
+```sql
+create table pickups (
+  id uuid primary key default gen_random_uuid(),
+  item_name text not null,
+  address text,
+  pickup_date date,
+  phone text not null,
+  phone2 text,
+  value numeric,
+  deposit numeric,
+  remaining numeric,
+  payment text,
+  photo_url text,
+  created_at timestamptz default now()
+);
+
+alter table pickups enable row level security;
+
+create policy "Allow all access on pickups"
+  on pickups
+  for all
+  using (true)
+  with check (true);
+```
+
 ## Uwaga dot. listy dostaw
 
 W liście przeglądania jako opis pozycji pokazuję cały wpisany **adres

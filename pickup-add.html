@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dodaj klienta — odbiór osobisty</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-brand"><strong>📦 Dostawy Mebli</strong></div>
+  <a href="home.html" class="topbar-start-btn">Start</a>
+  <button class="btn-logout" onclick="logout()">Wyloguj</button>
+</div>
+
+<main>
+  <div class="page-header">
+    <a href="pickups.html" class="back-link" aria-label="Wróć">←</a>
+    <h1>Dodaj klienta — odbiór osobisty</h1>
+  </div>
+
+  <form id="pickup-form">
+    <div class="field">
+      <label class="field-label" for="item_name">Nazwa asortymentu</label>
+      <input type="text" id="item_name" required placeholder="np. Szafa 3-drzwiowa">
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="address">Adres dostawy</label>
+      <input type="text" id="address" placeholder="np. ul. Kwiatowa 5, Rzeszów">
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="pickup_date">Planowany odbiór</label>
+      <input type="date" id="pickup_date">
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="phone">Numer telefonu</label>
+      <input type="tel" id="phone" required placeholder="np. 600 123 456">
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="phone2">Numer telefonu 2 (opcjonalnie)</label>
+      <input type="tel" id="phone2" placeholder="np. 600 654 321">
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="value">Wartość (zł)</label>
+      <input type="number" step="0.01" id="value" placeholder="np. 3200">
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="deposit">Zadatek (zł)</label>
+      <input type="number" step="0.01" id="deposit" placeholder="np. 500">
+    </div>
+
+    <div class="field">
+      <label class="field-label">Pozostało do zapłaty</label>
+      <div class="computed-total" id="remaining_display">0,00 zł</div>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="payment">Płatność</label>
+      <select id="payment" required>
+        <option value="Gotówka" selected>Gotówka</option>
+        <option value="Płatność kartą">Płatność kartą</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="photo">Zdjęcie (opcjonalnie)</label>
+      <input type="file" id="photo" accept="image/*">
+      <img id="photo-preview" class="photo-preview">
+    </div>
+
+    <div class="error-msg" id="error-msg"></div>
+
+    <div class="actions-row">
+      <button type="submit" class="btn btn-amber" id="submit-btn">Zapisz klienta</button>
+      <a href="pickups.html" class="btn btn-ghost">Anuluj</a>
+    </div>
+  </form>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="auth.js"></script>
+<script>
+  requireLogin();
+
+  const photoInput = document.getElementById("photo");
+  const photoPreview = document.getElementById("photo-preview");
+  photoInput.addEventListener("change", () => {
+    const file = photoInput.files[0];
+    if (file) {
+      photoPreview.src = URL.createObjectURL(file);
+      photoPreview.style.display = "block";
+    } else {
+      photoPreview.style.display = "none";
+    }
+  });
+
+  const valueInput = document.getElementById("value");
+  const depositInput = document.getElementById("deposit");
+  const remainingDisplay = document.getElementById("remaining_display");
+
+  function calcRemaining() {
+    return (parseFloat(valueInput.value) || 0) - (parseFloat(depositInput.value) || 0);
+  }
+  function updateRemaining() {
+    remainingDisplay.textContent = calcRemaining().toFixed(2).replace(".", ",") + " zł";
+  }
+  valueInput.addEventListener("input", updateRemaining);
+  depositInput.addEventListener("input", updateRemaining);
+
+  function numOrNull(v) {
+    const n = parseFloat(v);
+    return isNaN(n) ? null : n;
+  }
+
+  const form = document.getElementById("pickup-form");
+  const errorMsg = document.getElementById("error-msg");
+  const submitBtn = document.getElementById("submit-btn");
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    errorMsg.textContent = "";
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Zapisywanie...";
+
+    try {
+      let photoUrl = null;
+      const file = photoInput.files[0];
+
+      if (file) {
+        const fileExt = file.name.split(".").pop();
+        const filePath = `pickups/${Date.now()}-${Math.random().toString(36).slice(2)}.${fileExt}`;
+
+        const { error: uploadError } = await supabaseClient
+          .storage.from(PHOTOS_BUCKET).upload(filePath, file);
+        if (uploadError) throw uploadError;
+
+        const { data: publicUrlData } = supabaseClient
+          .storage.from(PHOTOS_BUCKET).getPublicUrl(filePath);
+        photoUrl = publicUrlData.publicUrl;
+      }
+
+      const { data: inserted, error: insertError } = await supabaseClient
+        .from("pickups")
+        .insert({
+          item_name: document.getElementById("item_name").value.trim(),
+          address: document.getElementById("address").value.trim(),
+          pickup_date: document.getElementById("pickup_date").value || null,
+          phone: document.getElementById("phone").value.trim(),
+          phone2: document.getElementById("phone2").value.trim(),
+          value: numOrNull(valueInput.value),
+          deposit: numOrNull(depositInput.value),
+          remaining: calcRemaining(),
+          payment: document.getElementById("payment").value,
+          photo_url: photoUrl
+        })
+        .select()
+        .single();
+
+      if (insertError) throw insertError;
+
+      window.location.href = `pickup.html?id=${inserted.id}`;
+    } catch (err) {
+      console.error(err);
+      errorMsg.textContent = "Błąd zapisu: " + (err.message || "spróbuj ponownie.");
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Zapisz klienta";
+    }
+  });
+</script>
+</body>
+</html>
